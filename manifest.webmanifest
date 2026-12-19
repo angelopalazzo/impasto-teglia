@@ -1,0 +1,27 @@
+{
+  "name": "Impasto per la teglia",
+  "short_name": "Impasto",
+  "description": "Calcolatore dell'impasto per pizza e focaccia, con teglia in scala, teglie di riferimento e calibrazione per ricetta.",
+  "lang": "it",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#100f0d",
+  "theme_color": "#100f0d",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

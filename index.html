@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#100f0d">
+<meta name="description" content="Calcolatore dell'impasto per pizza e focaccia: teglia in scala, teglie di riferimento e calibrazione per ricetta.">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Impasto">
+<title>Impasto per la teglia</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Manrope:wght@400..700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column on phones (result, teglia in scala, controls); two columns on wide screens.
+   Palette: anthracite oven stone, with a warm amber glow kept for the answer and the active choice.
+   Basil green marks the balanced verdict. Dark is the default, light follows the system. */
+:root {
+  --bg: #100f0d;
+  --surface: #191715;
+  --surface-2: #221f1b;
+  --fg: #f4eee3;
+  --muted: #9a9284;
+  --line: #2e2a24;
+  --accent: #f2a24e;
+  --accent-ink: #1c1206;
+  --accent-soft: rgba(242, 162, 78, .14);
+  --ok: #9fd18a;
+  --display: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --text: "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #f5f2ea; --surface: #ffffff; --surface-2: #efebe1; --fg: #1d1a14; --muted: #6f685a; --line: #e2dccf;
+    --accent: #b5560f; --accent-ink: #ffffff; --accent-soft: rgba(181, 86, 15, .10); --ok: #3b7a33;
+    color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #f5f2ea; --surface: #ffffff; --surface-2: #efebe1; --fg: #1d1a14; --muted: #6f685a; --line: #e2dccf;
+  --accent: #b5560f; --accent-ink: #ffffff; --accent-soft: rgba(181, 86, 15, .10); --ok: #3b7a33;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 var(--text); -webkit-font-smoothing: antialiased; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.wrap {
+  max-width: 1040px; margin: 0 auto;
+  padding-top: calc(18px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* header and tabs */
+.top { display: grid; gap: 16px; margin-bottom: 18px; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.mark { width: 44px; height: 44px; flex: none; border-radius: 12px; }
+.kicker { margin: 0 0 2px; font: 700 11px/1.2 var(--text); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+h1 { margin: 0; font: 760 clamp(24px, 5.4vw, 34px)/1.05 var(--display); letter-spacing: -0.02em; text-wrap: balance; }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.tab { font: 700 14px var(--text); color: var(--muted); background: transparent; border: 0; border-radius: 14px; padding: 12px 8px; cursor: pointer; }
+.tab[aria-selected="true"] { background: var(--surface-2); color: var(--accent); box-shadow: inset 0 0 0 1px var(--line); }
+.install { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+.install p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+/* shared pieces */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 20px; min-width: 0; margin: 0; }
+.col { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.calc, .cal { display: grid; gap: 16px; }
+@media (min-width: 880px) { .calc, .cal { grid-template-columns: 1fr 1fr; align-items: start; gap: 20px; } }
+.lbl { display: block; margin: 0 0 10px; font: 600 12.5px/1.3 var(--text); letter-spacing: .03em; color: var(--muted); }
+.hint { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+.note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
+.lede { margin: 0 0 16px; color: var(--muted); max-width: 62ch; }
+.empty { color: var(--muted); font-size: 14px; }
+
+/* result hero */
+.hero { background: radial-gradient(120% 90% at 0% 0%, var(--accent-soft), transparent 60%), var(--surface); }
+.big { margin: 6px 0 0; font: 760 clamp(68px, 17vw, 112px)/.9 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.big span:first-child { text-shadow: 0 0 36px var(--accent-soft); }
+.big .unit { font: 600 .3em var(--display); color: var(--accent); margin-left: .14em; letter-spacing: 0; }
+.formula { margin: 16px 0 0; font: 500 13px/1.6 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.pill { font: 600 13px var(--text); color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; }
+.pill b { margin-left: 6px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.err { color: var(--accent); }
+.msg { margin: 16px 0 0; padding: 14px 16px; border-radius: 18px; background: var(--accent-soft); font: 500 14.5px/1.5 var(--text); }
+
+/* teglia in scala */
+.tray-card { margin: 0; }
+.tray-card svg { display: block; width: 100%; height: auto; }
+.tray-card figcaption { margin-top: 10px; font: 500 12.5px var(--text); color: var(--muted); text-align: center; }
+.tray-bg { fill: var(--surface-2); }
+.tray-pan { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; }
+.tray-dim-line { stroke: var(--muted); stroke-width: 1; }
+.tray-dim { fill: var(--muted); font-family: var(--mono); font-size: 12px; }
+
+/* controls */
+.seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 16px; }
+.seg input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.seg label { display: block; text-align: center; padding: 12px 10px; border-radius: 12px; cursor: pointer; font: 700 14px var(--text); color: var(--muted); }
+.seg input:checked + label { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.seg input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dims { display: grid; gap: 14px; margin-top: 18px; }
+.stepper { display: grid; grid-template-columns: 60px 1fr 60px; gap: 8px; }
+.stepper button { height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: 500 28px/1 var(--text); cursor: pointer; }
+.stepper input { height: 56px; width: 100%; min-width: 0; border-radius: 16px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); text-align: center; font: 700 24px var(--display); font-variant-numeric: tabular-nums; }
+.opts { display: grid; gap: 8px; }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-width: 0; text-align: left; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; cursor: pointer; }
+.opt .txt { display: grid; min-width: 0; }
+.opt .n { font: 700 15px var(--text); }
+.opt .s { margin-top: 2px; font: 500 12.5px var(--mono); color: var(--muted); }
+.opt .d { flex: none; font: 700 18px var(--display); color: var(--muted); font-variant-numeric: tabular-nums; }
+.opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.opt[aria-checked="true"] .d { color: var(--accent); }
+.slider { margin-top: 18px; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.slider-head .lbl { margin: 0; }
+output { font: 700 20px var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; margin: 10px 0 0; accent-color: var(--accent); }
+
+/* teglie */
+.grid-teglie { display: grid; gap: 14px; }
+@media (min-width: 700px) { .grid-teglie { grid-template-columns: 1fr 1fr; } }
+.teglia { display: flex; flex-direction: column; gap: 6px; }
+.teglia h2 { margin: 0; font: 700 22px/1.15 var(--display); }
+.dims-t { margin: 0 0 10px; font: 500 13px var(--mono); color: var(--muted); }
+.rows { list-style: none; margin: 0; padding: 0; }
+.rows li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0; border-top: 1px solid var(--line); font-weight: 600; }
+.rows li small { margin-left: 8px; font: 500 12px var(--mono); color: var(--muted); font-weight: 400; }
+.rows li.hit { color: var(--accent); }
+.rows .g { font: 700 17px var(--display); font-variant-numeric: tabular-nums; }
+.btn { margin-top: 12px; font: 700 14px var(--text); border-radius: 14px; padding: 13px 16px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); cursor: pointer; }
+.teglia .btn { margin-top: auto; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.quiet { background: transparent; color: var(--muted); }
+
+/* calibrazione */
+.inp { width: 100%; min-width: 0; font: 600 16px var(--text); color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; }
+.notes { display: grid; gap: 10px; }
+.chips-row { display: flex; gap: 8px; overflow-x: auto; margin-top: 14px; padding-bottom: 4px; scrollbar-width: none; }
+.chips-row::-webkit-scrollbar { display: none; }
+.rchip { flex: none; font: 700 14px var(--text); color: var(--fg); background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 9px 14px; cursor: pointer; }
+.rchip span { margin-left: 6px; font: 500 12px var(--mono); color: var(--muted); }
+.coef-big { margin: 14px 0 0; font: 760 52px/1 var(--display); letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.scale { display: block; width: 100%; height: auto; margin-top: 10px; }
+.sc-line { stroke: var(--line); stroke-width: 4; stroke-linecap: round; }
+.sc-dot { fill: var(--muted); }
+.sc-lbl { fill: var(--muted); font-family: var(--mono); font-size: 11px; text-anchor: middle; }
+.sc-pin { fill: var(--accent); stroke: var(--surface); stroke-width: 3; }
+.scale-hint { display: flex; justify-content: space-between; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.verdicts { display: grid; gap: 10px; }
+.verdict { display: flex; align-items: center; gap: 14px; min-width: 0; text-align: left; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); font: inherit; cursor: pointer; }
+.verdict strong { display: block; font: 700 16px var(--text); }
+.verdict small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.verdict .ico { flex: none; width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; background: var(--bg); font: 700 22px/1 var(--display); color: var(--accent); }
+.verdict.ok { border-color: var(--ok); }
+.verdict.ok .ico { color: var(--ok); }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; padding-top: 0; }
+.row strong { font: 700 15px var(--text); }
+.row .meta { font-size: 13px; color: var(--muted); }
+.row .when { flex: none; font: 500 12px var(--mono); color: var(--muted); text-align: right; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <img class="mark" src="icons/icon-192.png" width="44" height="44" alt="">
+      <div>
+        <p class="kicker">Schemi per pizza e focaccia</p>
+        <h1>Impasto per la teglia</h1>
+      </div>
+    </div>
+    <div class="install" id="install" hidden>
+      <p id="install-text">Aggiungi l'app alla schermata Home per usarla come un'app.</p>
+      <button type="button" class="btn primary" id="install-btn" hidden>Installa</button>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sezioni">
+      <button class="tab" role="tab" id="t-calc" aria-controls="v-calc" aria-selected="true" data-view="calc">Calcola</button>
+      <button class="tab" role="tab" id="t-teglie" aria-controls="v-teglie" aria-selected="false" data-view="teglie">Teglie</button>
+      <button class="tab" role="tab" id="t-cal" aria-controls="v-cal" aria-selected="false" data-view="cal">Calibra</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="view" id="v-calc" role="tabpanel" aria-labelledby="t-calc">
+      <div class="calc">
+        <div class="col">
+          <div class="card hero" aria-live="polite">
+            <p class="kicker">Impasto necessario</p>
+            <p class="big"><span id="out">600</span><span class="unit">g</span></p>
+            <p class="formula" id="formula"></p>
+            <div class="pills">
+              <span class="pill">Superficie<b id="st-area"></b></span>
+              <span class="pill">Equivale a<b id="st-eq"></b></span>
+            </div>
+            <p class="msg err" id="err" hidden></p>
+          </div>
+          <figure class="card tray-card">
+            <svg id="tray" viewBox="0 0 320 220" role="img" aria-label="Teglia in scala, vista dall'alto"></svg>
+            <figcaption>Teglia in scala, vista dall'alto</figcaption>
+          </figure>
+        </div>
+
+        <div class="col">
+          <div class="card">
+            <div class="seg" role="radiogroup" aria-label="Forma della teglia">
+              <input type="radio" name="shape" id="shape-rect" value="rect" checked>
+              <label for="shape-rect">Rettangolare o quadrata</label>
+              <input type="radio" name="shape" id="shape-round" value="round">
+              <label for="shape-round">Tonda</label>
+            </div>
+            <div class="dims">
+              <div class="dim">
+                <span class="lbl" id="l-a">Lato 1 · cm</span>
+                <div class="stepper">
+                  <button type="button" data-target="a" data-step="-1" aria-label="Riduci di 1 cm">−</button>
+                  <input id="a" type="number" inputmode="decimal" step="0.5" min="1" max="500" value="30" aria-labelledby="l-a">
+                  <button type="button" data-target="a" data-step="1" aria-label="Aumenta di 1 cm">+</button>
+                </div>
+              </div>
+              <div class="dim" id="f-b">
+                <span class="lbl" id="l-b">Lato 2 · cm</span>
+                <div class="stepper">
+                  <button type="button" data-target="b" data-step="-1" aria-label="Riduci di 1 cm">−</button>
+                  <input id="b" type="number" inputmode="decimal" step="0.5" min="1" max="500" value="40" aria-labelledby="l-b">
+                  <button type="button" data-target="b" data-step="1" aria-label="Aumenta di 1 cm">+</button>
+                </div>
+              </div>
+            </div>
+            <p class="hint" id="hint"></p>
+          </div>
+
+          <div class="card">
+            <p class="lbl">Tipo di risultato</p>
+            <div class="opts" id="opts" role="radiogroup" aria-label="Tipo di risultato"></div>
+            <div class="slider">
+              <div class="slider-head">
+                <span class="lbl" id="l-div">Divisore personalizzato</span>
+                <output id="div-out" for="div">÷ 2</output>
+              </div>
+              <input id="div" type="range" min="1.2" max="3" step="0.01" value="2" aria-labelledby="l-div">
+            </div>
+            <p class="hint">Più piccolo il divisore, più impasto e più spessore.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="v-teglie" role="tabpanel" aria-labelledby="t-teglie" hidden>
+      <p class="lede">Tocca "Usa questa teglia" per caricarla nel calcolatore. La riga evidenziata è il tipo di risultato in uso.</p>
+      <div class="grid-teglie" id="teglie"></div>
+      <p class="note">Valori con i divisori esatti. Lo schema di riferimento li arrotonda dai grammi per cm²: lo scarto è di pochi grammi.</p>
+    </section>
+
+    <section class="view" id="v-cal" role="tabpanel" aria-labelledby="t-cal" hidden>
+      <div class="cal">
+        <div class="col">
+          <div class="card">
+            <label class="lbl" for="recipe">Ricetta</label>
+            <input id="recipe" class="inp" type="text" maxlength="60" placeholder="Es. Focaccia del sabato" autocomplete="off">
+            <div class="chips-row" id="ref-chips"></div>
+            <p class="hint" id="ref-empty">Nessun riferimento salvato. Salvane uno con "Equilibrata".</p>
+            <p class="lbl" style="margin-top:20px">Coefficiente in prova</p>
+            <p class="coef-big" id="cal-coef">÷ 2</p>
+            <p class="hint" id="cal-eq"></p>
+            <svg id="scale" class="scale" viewBox="0 0 320 66" role="img" aria-label="Scala del coefficiente"></svg>
+            <div class="scale-hint"><span>più impasto</span><span>meno impasto</span></div>
+          </div>
+          <div class="card">
+            <p class="lbl">Annota la prova</p>
+            <div class="notes">
+              <input class="inp" id="n-sp" type="text" maxlength="80" placeholder="Spessore: sottile, media, alta">
+              <input class="inp" id="n-al" type="text" maxlength="80" placeholder="Alveolatura: fine, media, aperta">
+              <input class="inp" id="n-cr" type="text" maxlength="80" placeholder="Croccantezza: morbida, croccante">
+            </div>
+          </div>
+        </div>
+
+        <div class="col">
+          <div class="card">
+            <p class="lbl">Com'è uscita?</p>
+            <div class="verdicts">
+              <button type="button" class="verdict" data-v="bassa">
+                <span class="ico" aria-hidden="true">+</span>
+                <span><strong>Troppo bassa</strong><small>Serve più impasto: divisore più piccolo</small></span>
+              </button>
+              <button type="button" class="verdict ok" data-v="ok">
+                <span class="ico" aria-hidden="true">✓</span>
+                <span><strong>Equilibrata</strong><small>Salva questo coefficiente per la ricetta</small></span>
+              </button>
+              <button type="button" class="verdict" data-v="alta">
+                <span class="ico" aria-hidden="true">−</span>
+                <span><strong>Troppo alta o pesante</strong><small>Serve meno impasto: divisore più grande</small></span>
+              </button>
+            </div>
+            <p class="msg" id="cal-msg" aria-live="polite">Si parte da ÷ 2, il coefficiente classico.</p>
+            <button type="button" class="btn quiet" id="del" hidden>Elimina il riferimento di questa ricetta</button>
+          </div>
+          <div class="card">
+            <p class="lbl">Storico delle prove</p>
+            <ul class="list" id="log"></ul>
+          </div>
+        </div>
+      </div>
+      <p class="note">Riferimenti e storico restano salvati in questo browser.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const ROUND_K = 0.785;
+  const KEY = "impasto-teglia-v1";
+  const EPS = 1e-9;
+  const STEPS = [1.43, 1.67, 1.8, 2, 2.2, 2.5];
+  const PRESETS = [
+    { d: 2.5, name: "Pizza sottile" },
+    { d: 2.2, name: "Tra classica e sottile" },
+    { d: 2, name: "Pizza in teglia classica" },
+    { d: 1.8, name: "Tra classica e alta" },
+    { d: 1.67, name: "Focaccia / pizza alta e soffice" },
+    { d: 1.43, name: "Focaccia molto alta" }
+  ];
+  const COLS = [
+    { d: 2.5, name: "Sottile" },
+    { d: 2, name: "Classica" },
+    { d: 1.67, name: "Focaccia" },
+    { d: 1.43, name: "Molto alta" }
+  ];
+  const TEGLIE = [
+    { title: "Rettangolare piccola", shape: "rect", a: 30, b: 40 },
+    { title: "Rettangolare grande", shape: "rect", a: 40, b: 60 },
+    { title: "Tonda media", shape: "round", a: 30 },
+    { title: "Tonda piccola", shape: "round", a: 24 }
+  ];
+  const VERDICT = { bassa: "Troppo bassa", ok: "Equilibrata", alta: "Troppo alta o pesante" };
+
+  const state = { shape: "rect", a: 30, b: 40, div: 2 };
+  let store = loadStore();
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const fmt0 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0 });
+  const fmt1 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+  const fmt2 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 });
+  const fmtC = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtDiv = (d) => fmt2.format(d);
+  const fmtCoef = (d) => fmtC.format(1 / d);
+
+  function el(tag, props, ...kids) {
+    const n = document.createElement(tag);
+    if (props) Object.assign(n, props);
+    kids.forEach((k) => n.append(k));
+    return n;
+  }
+
+  function svgEl(tag, attrs, text) {
+    const n = document.createElementNS(SVG_NS, tag);
+    Object.keys(attrs).forEach((k) => n.setAttribute(k, String(attrs[k])));
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function areaOf(t) {
+    return t.shape === "rect" ? t.a * t.b : t.a * t.a * ROUND_K;
+  }
+
+  function isValid() {
+    const s = state;
+    if (!(s.a > 0 && s.a <= 500)) return false;
+    if (s.shape === "rect" && !(s.b > 0 && s.b <= 500)) return false;
+    return s.div >= 0.5 && s.div <= 10;
+  }
+
+  function sameTeglia(t) {
+    return t.shape === state.shape && t.a === state.a && (t.shape === "round" || t.b === state.b);
+  }
+
+  /* ---------- calcolo ---------- */
+
+  function renderResult() {
+    const ok = isValid();
+    const err = $("#err");
+    err.hidden = ok;
+    if (!ok) {
+      err.textContent = "Controlla le misure: lati o diametro tra 1 e 500 cm, divisore tra 1,2 e 3.";
+      $("#out").textContent = "—";
+      $("#formula").textContent = "";
+      $("#st-area").textContent = "—";
+      $("#st-eq").textContent = "—";
+      return;
+    }
+    const area = areaOf(state);
+    const g = area / state.div;
+    const gr = Math.round(g);
+    const circa = Math.abs(g - gr) > 1e-6 ? "circa " : "";
+    const a = fmt1.format(state.a);
+    $("#out").textContent = fmt0.format(gr);
+    $("#formula").textContent = state.shape === "rect"
+      ? `${a} × ${fmt1.format(state.b)} ÷ ${fmtDiv(state.div)} = ${circa}${fmt0.format(gr)} g`
+      : `${a} × ${a} × 0,785 ÷ ${fmtDiv(state.div)} = ${circa}${fmt0.format(gr)} g`;
+    $("#st-area").textContent = `${fmt0.format(Math.round(area))} cm²`;
+    $("#st-eq").textContent = `${fmtCoef(state.div)} g/cm²`;
+  }
+
+  function drawTray() {
+    const svg = $("#tray");
+    svg.replaceChildren();
+    if (!isValid()) return;
+    const W = 320, H = 220;
+    const A = state.a;
+    const B = state.shape === "rect" ? state.b : state.a;
+    const s = Math.min(230 / A, 140 / B);
+    const pw = A * s, ph = B * s;
+    const x0 = (W - pw) / 2, y0 = (H - ph) / 2 + 8;
+    svg.append(svgEl("rect", { x: 0, y: 0, width: W, height: H, rx: 18, class: "tray-bg" }));
+    if (state.shape === "rect") {
+      svg.append(svgEl("rect", { x: x0, y: y0, width: pw, height: ph, rx: 14, class: "tray-pan" }));
+      const yl = y0 - 12;
+      svg.append(svgEl("line", { x1: x0, y1: yl, x2: x0 + pw, y2: yl, class: "tray-dim-line" }));
+      svg.append(svgEl("text", { x: x0 + pw / 2, y: yl - 7, "text-anchor": "middle", class: "tray-dim" }, `${fmt1.format(A)} cm`));
+      const xr = x0 + pw + 14;
+      const ym = y0 + ph / 2;
+      svg.append(svgEl("line", { x1: xr, y1: y0, x2: xr, y2: y0 + ph, class: "tray-dim-line" }));
+      svg.append(svgEl("text", {
+        x: xr + 14, y: ym, "text-anchor": "middle",
+        transform: `rotate(90 ${xr + 14} ${ym})`, class: "tray-dim"
+      }, `${fmt1.format(B)} cm`));
+    } else {
+      const cx = W / 2, cy = y0 + ph / 2, r = pw / 2;
+      svg.append(svgEl("circle", { cx: cx, cy: cy, r: r, class: "tray-pan" }));
+      svg.append(svgEl("line", { x1: cx - r, y1: cy, x2: cx + r, y2: cy, class: "tray-dim-line" }));
+      svg.append(svgEl("text", { x: cx, y: cy - 8, "text-anchor": "middle", class: "tray-dim" }, `Ø ${fmt1.format(A)} cm`));
+    }
+  }
+
+  /* ---------- controlli ---------- */
+
+  function setVal(input, v) {
+    if (document.activeElement === input) return;
+    input.value = Number.isFinite(v) ? String(v) : "";
+  }
+
+  function syncForm() {
+    const rect = state.shape === "rect";
+    $("#shape-rect").checked = rect;
+    $("#shape-round").checked = !rect;
+    $("#l-a").textContent = rect ? "Lato 1 · cm" : "Diametro interno · cm";
+    $("#f-b").hidden = !rect;
+    $("#hint").textContent = rect
+      ? "Misura i lati interni della teglia. Formula: lato × lato ÷ divisore."
+      : "Misura il diametro interno. Formula: diametro × diametro × 0,785 ÷ divisore.";
+    setVal($("#a"), state.a);
+    setVal($("#b"), state.b);
+    setVal($("#div"), state.div);
+    $("#div-out").textContent = isValid() ? `÷ ${fmtDiv(state.div)}` : "÷ —";
+    $$(".opt").forEach((b) => {
+      b.setAttribute("aria-checked", String(Math.abs(Number(b.dataset.d) - state.div) < EPS));
+    });
+  }
+
+  function buildOpts() {
+    const box = $("#opts");
+    PRESETS.forEach((p) => {
+      const b = el("button", { type: "button", className: "opt" });
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-checked", "false");
+      b.dataset.d = String(p.d);
+      b.append(
+        el("span", { className: "txt" },
+          el("span", { className: "n", textContent: p.name }),
+          el("span", { className: "s", textContent: `${fmtCoef(p.d)} g/cm²` })),
+        el("span", { className: "d", textContent: `÷ ${fmtDiv(p.d)}` })
+      );
+      b.addEventListener("click", () => setDivisor(p.d));
+      box.append(b);
+    });
+  }
+
+  /* ---------- teglie ---------- */
+
+  function renderTeglie() {
+    const grid = $("#teglie");
+    grid.replaceChildren();
+    TEGLIE.forEach((t) => {
+      const dimsTxt = t.shape === "rect"
+        ? `Rettangolare · ${fmt1.format(t.a)} × ${fmt1.format(t.b)} cm`
+        : `Tonda · Ø ${fmt1.format(t.a)} cm`;
+      const list = el("ul", { className: "rows" });
+      COLS.forEach((c) => {
+        const g = Math.round(areaOf(t) / c.d);
+        const hit = sameTeglia(t) && Math.abs(c.d - state.div) < EPS;
+        list.append(el("li", { className: hit ? "hit" : "" },
+          el("span", null, c.name, el("small", { textContent: `÷ ${fmtDiv(c.d)}` })),
+          el("span", { className: "g", textContent: `${fmt0.format(g)} g` })));
+      });
+      const btn = el("button", { type: "button", className: "btn", textContent: "Usa questa teglia" });
+      btn.addEventListener("click", () => loadTeglia(t));
+      grid.append(el("article", { className: "card teglia" },
+        el("h2", { textContent: t.title }),
+        el("p", { className: "dims-t", textContent: dimsTxt }),
+        list,
+        btn));
+    });
+  }
+
+  function loadTeglia(t) {
+    state.shape = t.shape;
+    state.a = t.a;
+    if (t.b) state.b = t.b;
+    setView("calc");
+    renderAll();
+  }
+
+  function setDivisor(d) {
+    state.div = d;
+    renderAll();
+  }
+
+  /* ---------- calibrazione ---------- */
+
+  function loadStore() {
+    try {
+      const p = JSON.parse(localStorage.getItem(KEY) || "null");
+      const refs = {};
+      if (p && p.refs && typeof p.refs === "object") {
+        Object.keys(p.refs).forEach((k) => {
+          if (Number.isFinite(p.refs[k])) refs[k] = p.refs[k];
+        });
+      }
+      const log = p && Array.isArray(p.log) ? p.log.slice(0, 30) : [];
+      return { refs, log };
+    } catch (e) {
+      return { refs: {}, log: [] };
+    }
+  }
+
+  function saveStore() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(store));
+    } catch (e) {
+      /* storage may be blocked: the app keeps working for this visit */
+    }
+  }
+
+  function hasRef(name) {
+    return Object.prototype.hasOwnProperty.call(store.refs, name);
+  }
+
+  function rawRecipe() {
+    return $("#recipe").value.trim().slice(0, 60);
+  }
+
+  function recipeName() {
+    return rawRecipe() || "Senza nome";
+  }
+
+  function notesText() {
+    return [["Spessore", "#n-sp"], ["Alveolatura", "#n-al"], ["Croccantezza", "#n-cr"]]
+      .map(([k, s]) => [k, $(s).value.trim()])
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(" · ");
+  }
+
+  function clearNotes() {
+    ["#n-sp", "#n-al", "#n-cr"].forEach((s) => { $(s).value = ""; });
+  }
+
+  function calMsg(text) {
+    $("#cal-msg").textContent = text;
+  }
+
+  function onRecipeChange() {
+    const name = rawRecipe();
+    if (!name) return;
+    if (hasRef(name)) {
+      setDivisor(store.refs[name]);
+      calMsg(`Riferimento di "${name}": ÷ ${fmtDiv(store.refs[name])}. Il calcolatore è aggiornato.`);
+    } else {
+      setDivisor(2);
+      calMsg("Nuova ricetta: si parte da ÷ 2, il coefficiente classico.");
+    }
+  }
+
+  function verdict(v) {
+    if (!isValid()) {
+      calMsg("Prima imposta misure e divisore validi.");
+      return;
+    }
+    const name = recipeName();
+    const cur = state.div;
+    let msg;
+
+    if (v === "ok") {
+      store.refs[name] = cur;
+      msg = `Riferimento salvato per "${name}": ÷ ${fmtDiv(cur)}.`;
+    } else if (v === "bassa") {
+      const lower = STEPS.filter((s) => s < cur - EPS).sort((x, y) => y - x);
+      if (!lower.length) {
+        msg = `÷ ${fmtDiv(cur)} è già il coefficiente più basso della scala. Se resta bassa, il problema è nel processo: lievitazione, idratazione, cottura.`;
+      } else {
+        setDivisor(lower[0]);
+        msg = `Passa a ÷ ${fmtDiv(lower[0])}: il calcolatore è aggiornato.`
+          + (lower[1] ? ` Se resta bassa, il passo dopo è ÷ ${fmtDiv(lower[1])}.` : "");
+      }
+    } else {
+      const higher = STEPS.filter((s) => s > cur + EPS).sort((x, y) => x - y);
+      if (!higher.length) {
+        msg = `÷ ${fmtDiv(cur)} è già il coefficiente più alto della scala. Se resta alta o pesante, controlla idratazione e lievitazione.`;
+      } else {
+        setDivisor(higher[0]);
+        msg = `Passa a ÷ ${fmtDiv(higher[0])}: il calcolatore è aggiornato.`
+          + (higher[1] ? ` Se resta alta, il passo dopo è ÷ ${fmtDiv(higher[1])}.` : "");
+      }
+    }
+
+    store.log.unshift({ t: Date.now(), name, div: cur, verdict: VERDICT[v], notes: notesText() });
+    store.log = store.log.slice(0, 30);
+    clearNotes();
+    saveStore();
+    renderAll();
+    calMsg(msg);
+  }
+
+  function deleteRef() {
+    const name = rawRecipe();
+    if (!hasRef(name)) return;
+    delete store.refs[name];
+    saveStore();
+    renderAll();
+    calMsg(`Riferimento di "${name}" eliminato. Il coefficiente attuale resta in prova.`);
+  }
+
+  function drawScale() {
+    const svg = $("#scale");
+    svg.replaceChildren();
+    const x = (d) => 28 + ((d - 1.43) / (2.5 - 1.43)) * 264;
+    svg.append(svgEl("line", { x1: 28, y1: 24, x2: 292, y2: 24, class: "sc-line" }));
+    STEPS.forEach((s) => {
+      svg.append(svgEl("circle", { cx: x(s), cy: 24, r: 3.5, class: "sc-dot" }));
+      svg.append(svgEl("text", { x: x(s), y: 52, class: "sc-lbl" }, fmtDiv(s)));
+    });
+    if (isValid()) {
+      const d = Math.min(2.5, Math.max(1.43, state.div));
+      svg.append(svgEl("circle", { cx: x(d), cy: 24, r: 7, class: "sc-pin" }));
+    }
+  }
+
+  function renderChips() {
+    const box = $("#ref-chips");
+    box.replaceChildren();
+    Object.keys(store.refs).sort((x, y) => x.localeCompare(y, "it")).forEach((n) => {
+      const d = store.refs[n];
+      const b = el("button", { type: "button", className: "rchip" });
+      b.append(n, el("span", { textContent: `÷ ${fmtDiv(d)}` }));
+      b.addEventListener("click", () => {
+        $("#recipe").value = n;
+        setDivisor(d);
+        calMsg(`Riferimento di "${n}": ÷ ${fmtDiv(d)}. Il calcolatore è aggiornato.`);
+      });
+      box.append(b);
+    });
+  }
+
+  function renderLog() {
+    const list = $("#log");
+    list.replaceChildren();
+    if (!store.log.length) {
+      list.append(el("li", { className: "empty", textContent: "Nessuna prova ancora." }));
+      return;
+    }
+    store.log.slice(0, 12).forEach((e) => {
+      const when = new Date(e.t).toLocaleString("it-IT", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+      });
+      const meta = e.verdict + (e.notes ? " · " + e.notes : "");
+      list.append(el("li", { className: "row" },
+        el("div", null,
+          el("strong", { textContent: `${e.name} · ÷ ${fmtDiv(e.div)}` }),
+          el("div", { className: "meta", textContent: meta })),
+        el("span", { className: "when", textContent: when })));
+    });
+  }
+
+  function renderCal() {
+    $("#cal-coef").textContent = isValid() ? `÷ ${fmtDiv(state.div)}` : "÷ —";
+    $("#cal-eq").textContent = isValid() ? `Equivale a ${fmtCoef(state.div)} g/cm²` : "";
+    drawScale();
+    renderChips();
+    renderLog();
+    const name = rawRecipe();
+    $("#del").hidden = !(name && hasRef(name));
+    $("#ref-empty").hidden = Object.keys(store.refs).length > 0;
+  }
+
+  /* ---------- viste e avvio ---------- */
+
+  function renderAll() {
+    renderResult();
+    drawTray();
+    syncForm();
+    renderTeglie();
+    renderCal();
+  }
+
+  function setView(v) {
+    ["calc", "teglie", "cal"].forEach((name) => {
+      $("#v-" + name).hidden = name !== v;
+    });
+    $$(".tab").forEach((t) => t.setAttribute("aria-selected", String(t.dataset.view === v)));
+    window.scrollTo(0, 0);
+  }
+
+  buildOpts();
+  $$(".tab").forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
+  $$('input[name="shape"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      if (r.checked) {
+        state.shape = r.value;
+        renderAll();
+      }
+    });
+  });
+  $("#a").addEventListener("input", (e) => { state.a = parseFloat(e.target.value); renderAll(); });
+  $("#b").addEventListener("input", (e) => { state.b = parseFloat(e.target.value); renderAll(); });
+  $("#div").addEventListener("input", (e) => { state.div = parseFloat(e.target.value); renderAll(); });
+  $$(".stepper button").forEach((b) => {
+    b.addEventListener("click", () => {
+      const key = b.dataset.target;
+      const base = Number.isFinite(state[key]) ? state[key] : 0;
+      const next = Math.round((base + Number(b.dataset.step)) * 10) / 10;
+      state[key] = Math.min(500, Math.max(1, next));
+      renderAll();
+    });
+  });
+  $("#recipe").addEventListener("change", onRecipeChange);
+  $$(".verdict").forEach((b) => b.addEventListener("click", () => verdict(b.dataset.v)));
+  $("#del").addEventListener("click", deleteRef);
+
+  renderAll();
+})();
+</script>
+
+<script>
+/* Installazione come app e service worker per l'uso offline. */
+(function () {
+  "use strict";
+
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+  const box = document.getElementById("install");
+  const text = document.getElementById("install-text");
+  const btn = document.getElementById("install-btn");
+  let deferred = null;
+
+  if (!isStandalone && isIOS) {
+    box.hidden = false;
+    text.textContent = "Su iPhone: tocca Condividi e poi \"Aggiungi a schermata Home\".";
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferred = e;
+    if (!isStandalone) {
+      box.hidden = false;
+      btn.hidden = false;
+      text.textContent = "Aggiungi l'app alla schermata Home per usarla come un'app.";
+    }
+  });
+
+  btn.addEventListener("click", async () => {
+    if (!deferred) return;
+    deferred.prompt();
+    try { await deferred.userChoice; } catch (e) { /* ignored */ }
+    deferred = null;
+    box.hidden = true;
+  });
+
+  window.addEventListener("appinstalled", () => {
+    deferred = null;
+    box.hidden = true;
+  });
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* offline support is optional */ });
+  }
+})();
+</script>
+</body>
+</html>
